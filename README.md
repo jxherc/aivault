@@ -82,6 +82,7 @@ ai-vault/
   index/        lookup lists, searched line by line (where your files are, what your nicknames mean)
   memory/       one .md file per memory
   skills/       <name>/SKILL.md
+  profiles/     rules for other agents, like chat bots. never loaded into your tools
 ```
 
 when you report a bug or point out a mistake, the rules tell the tool to find the root cause, fix every place it applies, and add the lesson to mistakes.md. every tool loads that file, so the same mistake shouldn't come back in any of them.
@@ -104,6 +105,9 @@ it's plain markdown, so obsidian or any editor works. to use it on more than one
 | `aivault search <query>` | search memories, skills and `index/` lists |
 | `aivault add [--file remember] <text>` | save a memory from the terminal, and add it to a vault file too |
 | `aivault open [file]` | open the vault, or one file (`remember`, `memory`, `skills`...) |
+| `aivault profile list` | every profile and subprofile, with how many bytes each one prints |
+| `aivault profile show <name>` | print a profile for another agent: `consulting`, or `consulting/claude` |
+| `aivault profile add <name> <text>` | add a dated line to that profile's own `remember.md` |
 | `aivault import` | move existing rules and skills into the vault |
 | `aivault remove [tool...]` | disconnect tools, all of them if none named |
 | `aivault update` | update aivault itself (`--check` only looks) |
@@ -178,6 +182,25 @@ the mcp check is real: doctor starts the server the same way your tools do, list
 ### autosync
 
 `aivault autosync on` installs a small background job: a launchd agent on mac, a systemd user service on linux, a logon task on windows. it runs `aivault watch --sync 1h`: an edit to a rules file reaches every tool within a few seconds, and once an hour a full sync pulls in what the tools saved in their own memories. the log is `~/.aivault/watch.log` (`journalctl --user -u aivault` on linux). `aivault autosync off` removes it.
+
+### profiles
+
+a profile is a set of rules for agents that aren't your own tools, like a group of chat bots that each need a character. it sits in the vault's `profiles/` folder, so it syncs with everything else, but no tool loads it and `vault_search` skips it. it works the other way too: nothing from your own rules ends up in a profile.
+
+```
+profiles/
+  consulting/
+    profile.md       what every bot in the group gets
+    claude/
+      profile.md     this bot's own part
+      remember.md    made by aivault profile add
+```
+
+make one by hand: a folder with a `profile.md`. a folder inside it is a subprofile. `aivault profile show consulting/claude` prints the base's `.md` files, then the subprofile's. in each folder `profile.md` comes first, then the rest a to z. that text is what the bot gets on every message, so keep it short: `aivault profile list` shows how many bytes each one is. a name that doesn't exist exits 1 with one line on stderr, so the caller can fall back to its own text.
+
+`aivault profile add consulting/claude "text"` adds a dated line to that profile's own `remember.md`, and makes the file the first time. the profile has to exist already, so a typo can't start a new one, and text that looks like a password or key is refused.
+
+the main file is `profile.md`, not `AGENTS.md`: a tool started inside that folder would read an `AGENTS.md` there as its own rules.
 
 ### shell completion
 

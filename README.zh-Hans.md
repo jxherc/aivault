@@ -82,6 +82,7 @@ ai-vault/
   index/        lookup lists, searched line by line (where your files are, what your nicknames mean)
   memory/       one .md file per memory
   skills/       <name>/SKILL.md
+  profiles/     rules for other agents, like chat bots. never loaded into your tools
 ```
 
 你报告 bug 或者指出错误时，规则会让工具先找到根本原因，把同一个原因造成的地方全部修好，再把教训写进 mistakes.md。每个工具都会加载这个文件，所以同样的错误不该在任何一个工具里再出现。
@@ -104,6 +105,9 @@ vault 顶层的每个 `.md` 都属于每个工具都会加载的规则：先 AGE
 | `aivault search <query>` | 搜索记忆、skill 和 `index/` 列表 |
 | `aivault add [--file remember] <text>` | 从终端存一条记忆，同时也写进一个 vault 文件 |
 | `aivault open [file]` | 打开 vault，或者其中一个文件（`remember`、`memory`、`skills` 等） |
+| `aivault profile list` | 列出所有 profile 和子 profile，以及每个输出多少字节 |
+| `aivault profile show <name>` | 打印给别的 agent 用的 profile：`consulting`，或者 `consulting/claude` |
+| `aivault profile add <name> <text>` | 往这个 profile 自己的 `remember.md` 里加一行带日期的内容 |
 | `aivault import` | 把已有的规则和 skill 移进 vault |
 | `aivault remove [tool...]` | 断开工具连接，不指定就全部断开 |
 | `aivault update` | 更新 aivault 本身（`--check` 只看不装） |
@@ -178,6 +182,25 @@ mcp 检查是真跑的：doctor 用和你的工具一样的方式启动服务器
 ### autosync
 
 `aivault autosync on` 会装一个小的后台任务：mac 上是 launchd agent，linux 上是 systemd 用户服务，windows 上是登录时运行的任务。它跑的是 `aivault watch --sync 1h`：改了规则文件，几秒内每个工具都能收到；每小时还会完整同步一次，把工具存进自己记忆里的东西拉进来。日志在 `~/.aivault/watch.log`（linux 上用 `journalctl --user -u aivault`）。`aivault autosync off` 会把它删掉。
+
+### profile
+
+profile 是一套给“不是你自己工具”的 agent 用的规则，比如一群聊天机器人，每个都需要自己的性格。它放在 vault 的 `profiles/` 文件夹里，所以会跟其他东西一起同步，但没有工具会加载它，`vault_search` 也会跳过它。反过来也一样：你自己的规则不会跑进 profile 里。
+
+```
+profiles/
+  consulting/
+    profile.md       what every bot in the group gets
+    claude/
+      profile.md     this bot's own part
+      remember.md    made by aivault profile add
+```
+
+自己动手建：一个文件夹，里面放一个 `profile.md`。它里面的文件夹就是子 profile。`aivault profile show consulting/claude` 先打印上一层的 `.md` 文件，再打印子 profile 的。每个文件夹里 `profile.md` 排第一，其余按 a 到 z 排。机器人每条消息都会拿到这段文字，所以要写短：`aivault profile list` 会显示每个有多少字节。名字不存在时会以 1 退出，stderr 只有一行，调用方可以退回用自己的文本。
+
+`aivault profile add consulting/claude "text"` 会往这个 profile 自己的 `remember.md` 里加一行带日期的内容，第一次用时会建这个文件。profile 必须已经存在，这样打错字不会建出一个新的；看起来像密码或密钥的文字会被拒绝。
+
+主文件叫 `profile.md`，不叫 `AGENTS.md`：在那个文件夹里启动的工具会把那里的 `AGENTS.md` 当成自己的规则来读。
 
 ### shell 补全
 
