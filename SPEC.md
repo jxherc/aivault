@@ -28,6 +28,9 @@ ai-vault/
     <id>.md          one memory per file
   skills/
     <name>/SKILL.md
+  profiles/
+    <name>/profile.md          rules for other agents (chat bots), never loaded by tools
+    <name>/<sub>/profile.md
 ```
 
 plain markdown so it opens fine in obsidian or any editor. default location is `~/ai-vault`; init lets the user pick another folder.
@@ -55,6 +58,7 @@ lowercase commit titles. no co-author lines.
 | `aivault sync` | refreshes copied content (codex block, windows skill copies) |
 | `aivault remove [tool]` | takes the vault out of one tool or all of them |
 | `aivault search <query>` | same search the agents get, from the terminal |
+| `aivault profile list\|show <name>\|add <name> <text>` | rule sets for other agents, like chat bots (see profiles) |
 | `aivault mcp` | runs the mcp server over stdio. tools launch this, people don't |
 
 init also takes flags so it works in scripts: `aivault init --yes --vault ~/ai-vault --tools claude,codex,opencode`.
@@ -107,6 +111,15 @@ built into the same binary, stdio only. v1 has two tools:
 - `vault_remember(text, tags?)`: writes a new file to `memory/`. records which tool saved it.
 
 no delete over mcp. an agent shouldn't be able to wipe memories on its own; deleting stays a cli or file-manager job.
+
+## profiles
+
+a profile is a set of rules for agents that aren't the user's tools, like a group of chat bots that each need a character. `profiles/<name>/` is the base, `profiles/<name>/<sub>/` a subprofile, one level deep. names are `[a-z0-9_-]+`.
+
+- `aivault profile show <name>` prints the merged text to stdout and exits 0: the base folder's `.md` files, then the sub's. in each folder `profile.md` first, then the rest a-z; hidden files and empty files are skipped; files are joined by a blank line. a name that doesn't exist exits 1 with one stderr line that lists the profiles there are
+- `aivault profile list` prints each profile and subprofile with the byte size of what show prints, since callers put that text in every message
+- `aivault profile add <name> <text>` adds `- text (yyyy-mm-dd)` to that folder's `remember.md`, made with a `# remember` heading on first use. the profile must exist; text that looks like a secret is refused. the file is written to a temp name and renamed, so a synced folder never sees half a file. flags go before the name, so text that starts with `-` stays text
+- isolation both ways: `RulesFiles` only reads the top of the vault and search only reads `memory/`, `skills/` and `index/`, so no tool loads a profile; a profile only reads its own folders, so the user's rules never go into one. the main file is `profile.md`, not `AGENTS.md`, because codex and dsh read an `AGENTS.md` in the folder they start in
 
 ## cross-platform
 

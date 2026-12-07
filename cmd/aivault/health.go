@@ -165,7 +165,17 @@ func health(e *wire.Env, s *wire.State, quick bool, step func(string)) *report {
 	mems, _ := vault.Memories(s.Vault)
 	skills, _ := vault.Skills(s.Vault)
 	idx, _ := filepath.Glob(filepath.Join(s.Vault, "index", "*.md"))
-	r.add("vault", "contents", "info", fmt.Sprintf("%d memories, %d skills, %d index lists", len(mems), len(skills), len(idx)))
+	contents := fmt.Sprintf("%d memories, %d skills, %d index lists", len(mems), len(skills), len(idx))
+	if profs, _ := vault.Profiles(s.Vault); len(profs) > 0 {
+		subs := 0
+		for _, p := range profs {
+			if strings.Contains(p, "/") {
+				subs++
+			}
+		}
+		contents += fmt.Sprintf(", %d profile%s with %d subprofile%s", len(profs)-subs, plural(len(profs)-subs), subs, plural(subs))
+	}
+	r.add("vault", "contents", "info", contents)
 	if leaks := secretFiles(s.Vault, mems); len(leaks) > 0 {
 		more := ""
 		if len(leaks) > 3 {

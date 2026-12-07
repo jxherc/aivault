@@ -67,19 +67,24 @@ func AddNote(dir, name, text, from string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	stamp := time.Now().Format("2006-01-02")
-	if f := tagOK.ReplaceAllString(strings.ToLower(from), "-"); f != "" {
-		stamp += ", " + f
-	}
 	f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
-	add := "- " + text + " (" + stamp + ")\n"
+	add := noteLine(text, from)
 	if len(b) > 0 && b[len(b)-1] != '\n' {
 		add = "\n" + add
 	}
 	_, err = f.WriteString(add)
 	return p, err
+}
+
+// "- text (2026-12-06, from)\n". no from, just the date
+func noteLine(text, from string) string {
+	stamp := time.Now().Format("2006-01-02")
+	if f := tagOK.ReplaceAllString(strings.ToLower(from), "-"); f != "" {
+		stamp += ", " + f
+	}
+	return "- " + text + " (" + stamp + ")\n"
 }

@@ -72,7 +72,7 @@ func cmdOpen(args []string) error {
 	target := s.Vault
 	if len(args) > 0 {
 		switch args[0] {
-		case "memory", "skills", "index", "library":
+		case "memory", "skills", "index", "library", "profiles":
 			target = filepath.Join(s.Vault, args[0])
 		default:
 			if target, err = vault.NoteFile(s.Vault, args[0]); err != nil {

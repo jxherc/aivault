@@ -8,7 +8,7 @@ import (
 	"github.com/jxherc/aivault/internal/wire"
 )
 
-var commands = []string{"init", "doctor", "sync", "import", "remove", "search", "add", "open", "watch", "autosync", "update", "completion", "mcp", "version", "help"}
+var commands = []string{"init", "doctor", "sync", "import", "remove", "search", "add", "open", "profile", "watch", "autosync", "update", "completion", "mcp", "version", "help"}
 
 func cmdCompletion(args []string) error {
 	if len(args) == 0 {
@@ -26,7 +26,8 @@ func cmdCompletion(args []string) error {
     remove) COMPREPLY=($(compgen -W "%s" -- "$cur")) ;;
     autosync) COMPREPLY=($(compgen -W "on off status" -- "$cur")) ;;
     completion) COMPREPLY=($(compgen -W "bash zsh fish powershell" -- "$cur")) ;;
-    open) COMPREPLY=($(compgen -W "memory skills index library" -- "$cur")) ;;
+    open) COMPREPLY=($(compgen -W "memory skills index library profiles" -- "$cur")) ;;
+    profile) COMPREPLY=($(compgen -W "list show add" -- "$cur")) ;;
   esac
 }
 complete -F _aivault aivault
@@ -41,7 +42,8 @@ _aivault() {
     remove) compadd -- %s ;;
     autosync) compadd -- on off status ;;
     completion) compadd -- bash zsh fish powershell ;;
-    open) compadd -- memory skills index library ;;
+    open) compadd -- memory skills index library profiles ;;
+    profile) compadd -- list show add ;;
   esac
 }
 if (( $+functions[compdef] )); then compdef _aivault aivault; fi
@@ -52,7 +54,8 @@ complete -c aivault -n __fish_use_subcommand -a "%s"
 complete -c aivault -n "__fish_seen_subcommand_from remove" -a "%s"
 complete -c aivault -n "__fish_seen_subcommand_from autosync" -a "on off status"
 complete -c aivault -n "__fish_seen_subcommand_from completion" -a "bash zsh fish powershell"
-complete -c aivault -n "__fish_seen_subcommand_from open" -a "memory skills index library"
+complete -c aivault -n "__fish_seen_subcommand_from open" -a "memory skills index library profiles"
+complete -c aivault -n "__fish_seen_subcommand_from profile" -a "list show add"
 `, cmds, tools)
 	case "powershell":
 		q := func(s string) string { return "'" + strings.ReplaceAll(s, " ", "','") + "'" }
@@ -64,7 +67,8 @@ complete -c aivault -n "__fish_seen_subcommand_from open" -a "memory skills inde
       'remove' { @(%s) }
       'autosync' { @('on','off','status') }
       'completion' { @('bash','zsh','fish','powershell') }
-      'open' { @('memory','skills','index','library') }
+      'open' { @('memory','skills','index','library','profiles') }
+      'profile' { @('list','show','add') }
       default { @() }
     }
   }

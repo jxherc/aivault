@@ -2,7 +2,7 @@
 
 ```
 cmd/aivault/   cli + init wizard (main.go), mcp server (mcp.go)
-internal/vault the folder: create, memories, search. knows nothing about tools
+internal/vault the folder: create, memories, search, profiles. knows nothing about tools
 internal/wire  everything that touches tool config: env paths, state, marked blocks, json/yaml/toml editors, the harness table (harnesses.go, spec.go), skill links, import
 ```
 

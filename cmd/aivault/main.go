@@ -45,6 +45,7 @@ var helpGroups = []struct {
 		{"search <query>", "search memories, skills and index lists"},
 		{"add [--file f] text", "save a memory. --file remember adds it to remember.md too"},
 		{"open [file]", "open the vault, or one of its files"},
+		{"profile <cmd>", "rule sets for other agents, like chat bots: list, show, add. never loaded into your tools"},
 	}},
 	{"other", [][2]string{
 		{"completion <shell>", "shell completion: bash, zsh, fish, powershell"},
@@ -104,6 +105,8 @@ func main() {
 		err = cmdAdd(args)
 	case "open":
 		err = cmdOpen(plain("open", args))
+	case "profile", "profiles":
+		err = cmdProfile(args)
 	case "watch":
 		err = cmdWatch(args)
 	case "autosync":
