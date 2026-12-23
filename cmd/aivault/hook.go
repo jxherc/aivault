@@ -137,9 +137,9 @@ func cmdHook(args []string) error {
 func promptNudge(p string) string {
 	switch {
 	case flagsMistake(p):
-		return `aivault: the user is pointing out a mistake. before you go on, call vault_remember with file "mistakes": what went wrong, then "->" and the rule that stops it happening again. if you don't know the cause yet, save what happened now and save the cause when you find it. don't write a date, the tool adds one.`
+		return `aivault: the user is pointing out a mistake. before you go on, call vault_remember with file "mistakes": the rule that stops it happening again in text, one short line, and what went wrong in story. if you don't know the cause yet, save what happened now and save the cause when you find it. don't write a date, the tool adds one.`
 	case reportsBug(p):
-		return `aivault: this looks like a bug report. find the root cause, then fix every place with that cause, not just the one the user saw. once you know the cause, call vault_remember with file "mistakes": what went wrong, then "->" and the rule that stops it happening again, written for the cause so it covers every case like this one. don't write a date, the tool adds one.`
+		return `aivault: this looks like a bug report. find the root cause, then fix every place with that cause, not just the one the user saw. once you know the cause, call vault_remember with file "mistakes": the rule that stops it happening again in text, one short line, and what went wrong in story. write the rule for the cause so it covers every case like this one. don't write a date, the tool adds one.`
 	case wantsRemembered(p):
 		return `aivault: the user wants this remembered. call vault_remember with file "remember" now, in one short line, before you answer. saying "noted" saves nothing.`
 	}
@@ -149,7 +149,8 @@ func promptNudge(p string) string {
 // what the user said this turn, and which vault files got saved to since
 type turn struct {
 	said  []string
-	saved map[string]bool
+	saved map[string]int
+	calls map[string]string // vault_remember call id -> file, until its answer is in
 }
 
 // reads a claude code transcript (jsonl) and returns the last turn: from the
@@ -162,13 +163,13 @@ func lastTurn(r io.Reader) turn {
 		if !ok {
 			return turn{}, false
 		}
-		t := turn{saved: map[string]bool{}}
+		t := turn{saved: map[string]int{}, calls: map[string]string{}}
 		if w != "" && !app {
 			t.said = []string{w}
 		}
 		return t, true
 	}
-	t := turn{saved: map[string]bool{}}
+	t := turn{saved: map[string]int{}, calls: map[string]string{}}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
@@ -208,13 +209,20 @@ func lastTurn(r io.Reader) turn {
 				continue
 			}
 			var parts []struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
+				Type      string          `json:"type"`
+				Text      string          `json:"text"`
+				ToolUseID string          `json:"tool_use_id"`
+				Content   json.RawMessage `json:"content"`
 			}
 			json.Unmarshal(e.Message.Content, &parts)
 			tool := false
 			for _, p := range parts {
 				tool = tool || p.Type == "tool_result"
+				// a line the size limits kept out isn't saved
+				if file, ok := t.calls[p.ToolUseID]; ok && p.Type == "tool_result" && bytes.Contains(p.Content, []byte("not_added")) {
+					t.saved[file]--
+					t.saved["*"]--
+				}
 			}
 			for _, p := range parts {
 				if p.Type != "text" {
@@ -244,6 +252,7 @@ func lastTurn(r io.Reader) turn {
 		case "assistant":
 			var parts []struct {
 				Type  string `json:"type"`
+				ID    string `json:"id"`
 				Name  string `json:"name"`
 				Input struct {
 					File string `json:"file"`
@@ -261,8 +270,11 @@ func lastTurn(r io.Reader) turn {
 						file = strings.ToLower(name)
 					}
 				}
-				t.saved[file] = true
-				t.saved["*"] = true
+				t.saved[file]++
+				t.saved["*"]++
+				if p.ID != "" {
+					t.calls[p.ID] = file
+				}
 			}
 		}
 	}
@@ -273,11 +285,11 @@ func unsaved(r io.Reader) string {
 	t := lastTurn(r)
 	said := strings.Join(t.said, "\n")
 	switch {
-	case flagsMistake(said) && !t.saved["mistakes"] && !t.saved["dont"]:
-		return `aivault: the user pointed out a mistake this turn and it isn't in the vault yet. call vault_remember with file "mistakes" now: what went wrong -> the rule that stops it happening again (no date, the tool adds it). if the cause is still unknown, save what happened and say so. if the user wasn't talking about a mistake at all, just end.`
-	case reportsBug(said) && !t.saved["mistakes"] && !t.saved["dont"]:
-		return `aivault: the user reported a bug this turn and no lesson is in the vault yet. if you found the cause, call vault_remember with file "mistakes" now: what went wrong -> the rule that stops it happening again, for the cause, not just this case. if the cause is still unknown, save what happened and say so. if it wasn't a bug report, or nothing an ai did caused it, just end.`
-	case wantsRemembered(said) && !t.saved["*"]:
+	case flagsMistake(said) && t.saved["mistakes"]+t.saved["dont"] == 0:
+		return `aivault: the user pointed out a mistake this turn and it isn't in the vault yet. call vault_remember with file "mistakes" now: the rule that stops it happening again in text, one short line, and what went wrong in story (no date, the tool adds it). if the cause is still unknown, save what happened and say so. if the user wasn't talking about a mistake at all, just end.`
+	case reportsBug(said) && t.saved["mistakes"]+t.saved["dont"] == 0:
+		return `aivault: the user reported a bug this turn and no lesson is in the vault yet. if you found the cause, call vault_remember with file "mistakes" now: the rule that stops it happening again in text, one short line, and what went wrong in story. write the rule for the cause, not just this case. if the cause is still unknown, save what happened and say so. if it wasn't a bug report, or nothing an ai did caused it, just end.`
+	case wantsRemembered(said) && t.saved["*"] == 0:
 		return `aivault: the user asked you to remember something this turn and nothing was saved. call vault_remember with file "remember" now, one short line. if they didn't mean a lasting rule, just end.`
 	}
 	return ""

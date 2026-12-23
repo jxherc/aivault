@@ -50,9 +50,10 @@ func NoteFiles(dir string) []string {
 	return out
 }
 
-// AddNote appends "- text (date, from)" to a vault file and returns its path
+// AddNote appends "- text (date, from)" to a vault file and returns its path.
+// a rules file has limits, and a line past them comes back as *Refused
 func AddNote(dir, name, text, from string) (string, error) {
-	text = strings.Join(strings.Fields(text), " ") // one line, so it stays one entry
+	text = oneLine(text) // so it stays one entry
 	if text == "" {
 		return "", errors.New("note text is empty")
 	}
@@ -63,19 +64,33 @@ func AddNote(dir, name, text, from string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	lim, err := LoadLimits(dir)
+	if err != nil {
+		return "", err
+	}
+	unlock, err := lock(dir)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return "", err
+	}
+	add := noteLine(text, from)
+	if len(b) > 0 && b[len(b)-1] != '\n' {
+		add = "\n" + add
+	}
+	if isRules(dir, p) {
+		if err := lim.check(p, text, string(b), len(b), len(b)+len(add)); err != nil {
+			return "", err
+		}
 	}
 	f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
-	add := noteLine(text, from)
-	if len(b) > 0 && b[len(b)-1] != '\n' {
-		add = "\n" + add
-	}
 	_, err = f.WriteString(add)
 	return p, err
 }

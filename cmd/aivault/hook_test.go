@@ -42,6 +42,9 @@ func TestStopHook(t *testing.T) {
 		block            bool
 	}{
 		{"mistake not saved", jl(p("you made a mistake, the font is too small"), toolResult), true},
+		{"mistake refused by the size limit", jl(p("you made a mistake"), saveID("a"), resultFor("a", `{"id":"1","not_added":"mistakes.md is full"}`)), true},
+		{"saved, then another refused", jl(p("you made a mistake"), saveID("a"), resultFor("a", `{"id":"1"}`), saveID("b"), resultFor("b", `{"not_added":"x"}`)), false},
+		{"refused, then saved", jl(p("you made a mistake"), saveID("a"), resultFor("a", `{"not_added":"x"}`), saveID("b"), resultFor("b", `{"id":"2"}`)), false},
 		{"mistake saved", jl(p("you made a mistake"), saveMist), false},
 		{"saved in an earlier turn only", jl(p("you made a mistake"), saveMist, p("ok now the readme")), false},
 		{"queued mid-turn", jl(p("fix the readme"), toolResult, queued), true},
@@ -352,4 +355,13 @@ func TestRulesRefreshFits(t *testing.T) {
 	if len(got) != 60 {
 		t.Fatalf("handed over %d of 60 lessons", len(got))
 	}
+}
+
+func saveID(id string) string {
+	return strings.Replace(saveMist, `"type":"tool_use",`, `"type":"tool_use","id":"`+id+`",`, 1)
+}
+
+func resultFor(id, text string) string {
+	b, _ := json.Marshal([]map[string]string{{"type": "text", "text": text}})
+	return `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","content":` + string(b) + `}]}}`
 }

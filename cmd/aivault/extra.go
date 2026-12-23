@@ -20,6 +20,9 @@ import (
 func cmdAdd(args []string) error {
 	fs := newFlags("add")
 	file := fs.String("file", "", "also add the line to this vault file, like remember or mistakes")
+	story := fs.String("story", "", "what happened. kept in memory only, not in the file")
+	replace := fs.String("replace", "", "swap the line of --file that has this in it, instead of adding one")
+	quote := fs.String("quote", "", "the user's own words, needed to replace a line in remember")
 	tags := fs.String("tags", "", "comma list of topic words")
 	text := strings.TrimSpace(strings.Join(parseAnywhere(fs, args), " "))
 	if text == "" {
@@ -32,31 +35,30 @@ func cmdAdd(args []string) error {
 	if s.Vault == "" {
 		return errors.New("no vault set up. run `aivault init`")
 	}
-	if vault.LooksSecret(text) {
-		return errors.New("that looks like a password or key. the vault doesn't keep those")
-	}
 	var tl []string
 	for _, t := range strings.Split(*tags, ",") {
 		if t = strings.TrimSpace(t); t != "" {
 			tl = append(tl, t)
 		}
 	}
-	if *file != "" {
-		p, err := vault.AddNote(s.Vault, *file, text, "cli")
-		if err != nil {
-			return err
-		}
-		fmt.Println(mark("ok") + " added to " + vaultRel(s.Vault, p))
-		tl = append(tl, *file)
-		if filepath.Dir(p) == filepath.Clean(s.Vault) {
-			refresh(s.Vault)
-		}
-	}
-	m, err := vault.Remember(s.Vault, text, "cli", tl)
+	out, err := save(s.Vault, rememberIn{Text: text, Story: *story, Tags: tl, File: *file, Replace: *replace, Quote: *quote}, "cli")
 	if err != nil {
 		return err
 	}
-	fmt.Println(mark("ok") + " saved " + vaultRel(s.Vault, m.Path))
+	if out.File != "" {
+		did := " added to "
+		if *replace != "" {
+			did = " replaced a line in "
+		}
+		fmt.Println(mark("ok") + did + vaultRel(s.Vault, out.File))
+	}
+	fmt.Println(mark("ok") + " saved " + vaultRel(s.Vault, out.Path))
+	if out.NotAdded != "" {
+		for _, l := range out.Closest {
+			fmt.Println("  close: " + l)
+		}
+		return errors.New(out.NotAdded)
+	}
 	return nil
 }
 

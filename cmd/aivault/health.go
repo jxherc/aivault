@@ -162,6 +162,11 @@ func health(e *wire.Env, s *wire.State, quick bool, step func(string)) *report {
 		detail += ". every tool loads all of this every session, consider moving some to index/"
 	}
 	r.add("vault", "rules", st, detail)
+	if over, err := overLimit(s.Vault); err != nil {
+		r.add("vault", "limits", "fail", err.Error())
+	} else if len(over) > 0 {
+		r.add("vault", "limits", "warn", "over the size limit, so new lines are refused until it's shorter: "+strings.Join(over, ", "))
+	}
 	mems, _ := vault.Memories(s.Vault)
 	skills, _ := vault.Skills(s.Vault)
 	idx, _ := filepath.Glob(filepath.Join(s.Vault, "index", "*.md"))
@@ -286,6 +291,21 @@ func secretFiles(dir string, mems []vault.Memory) []string {
 		}
 	}
 	return out
+}
+
+// rules files past their size limit, usually from edits by hand
+func overLimit(dir string) ([]string, error) {
+	lim, err := vault.LoadLimits(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range vault.RulesFiles(dir) {
+		if fi, err := os.Stat(p); err == nil && int(fi.Size()) > lim.For(p) {
+			out = append(out, fmt.Sprintf("%s is %d of %d bytes", filepath.Base(p), fi.Size(), lim.For(p)))
+		}
+	}
+	return out, nil
 }
 
 func kb(n int) string {
