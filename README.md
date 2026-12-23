@@ -89,6 +89,14 @@ when you report a bug or point out a mistake, the rules tell the tool to find th
 
 every `.md` at the top of the vault is part of the rules every tool loads: AGENTS.md, then me.md, then the rest a to z. keep them short, since every tool reads all of them every session. bigger lists belong in `index/`: `vault_search` returns the single matching line from them, with the headings above it, so a 300-line list of your files still answers "my chem module 4 worksheet" with one path.
 
+saved lines pile up, so those files have a size limit. one line takes 250 characters at most, and a file 32 KB. a line that doesn't fit isn't lost: it's kept in `memory/`, and the tool is told it isn't a rule yet and what to do. for a long line that's sending the short rule on its own, with the story apart. for a full file it's sharpening one of the closest lines, which come with the answer, instead of adding another. a replaced line is kept in `library/archive/replaced/`. set your own limits in `.aivault.json` at the top of the vault:
+
+```json
+{ "line": 250, "file": 8000, "files": { "mistakes": 35000 } }
+```
+
+`line` is in characters, the others in bytes. your own edits in an editor aren't held to any of this, but `aivault doctor` says when a file is over.
+
 it's plain markdown, so obsidian or any editor works. to use it on more than one machine, put the folder in icloud, dropbox, syncthing or a git repo.
 
 ## commands
@@ -103,7 +111,7 @@ it's plain markdown, so obsidian or any editor works. to use it on more than one
 | `aivault autosync on\|off\|status` | keep everything in sync in the background, from login on |
 | `aivault watch` | the same in the foreground: refresh tools when a rules file changes (`--sync 1h` also runs a full sync every hour) |
 | `aivault search <query>` | search memories, skills and `index/` lists |
-| `aivault add [--file remember] <text>` | save a memory from the terminal, and add it to a vault file too |
+| `aivault add [--file remember] <text>` | save a memory from the terminal, and add it to a vault file too. `--story` keeps what happened out of the file, `--replace` swaps a line instead of adding one |
 | `aivault open [file]` | open the vault, or one file (`remember`, `memory`, `skills`...) |
 | `aivault profile list` | every profile and subprofile, with how many bytes each one prints |
 | `aivault profile show <name>` | print a profile for another agent: `consulting`, or `consulting/claude` |
@@ -297,7 +305,7 @@ only text it marks as its own (or, in json files, its own keys), and it backs up
 ## agents get two tools
 
 - `vault_search`: finds memories, skills and `index/` lines by keyword
-- `vault_remember`: saves one memory, tagged with which tool saved it. with `file` (say `remember` or `mistakes`), it also adds the line to that vault file, top level or `index/`. the file has to exist already, so a typo can't make a new file every tool then loads. a tool that can't pass `file` can start the text with the file name instead (`remember: ...`). it refuses text that looks like a password or key
+- `vault_remember`: saves one memory, tagged with which tool saved it. with `file` (say `remember` or `mistakes`), it also adds the line to that vault file, top level or `index/`. the file has to exist already, so a typo can't make a new file every tool then loads. a tool that can't pass `file` can start the text with the file name instead (`remember: ...`). `story` holds what happened and stays in memory. `replace` swaps the one line that matches for the new text, and in `remember.md` that also needs `quote`, the user's own newer words. aivault can't check that a quote is real, but it's kept next to the old line. when the answer has `not_added`, the line is only in memory. it refuses text that looks like a password or key
 
 there's no delete over mcp on purpose. delete memory files yourself.
 

@@ -89,6 +89,14 @@ ai-vault/
 
 vault 顶层的每个 `.md` 都属于每个工具都会加载的规则：先 AGENTS.md，再 me.md，其余按 a 到 z 排。这些文件要写短，因为每个工具每次会话都会把它们全读一遍。大一点的列表放进 `index/`：`vault_search` 只从里面返回匹配的那一行，连同它上面的标题，所以就算是一份 300 行的文件清单，问“我的化学第 4 单元练习卷”也只会给你一个路径。
 
+存下的行会越积越多，所以这些文件有大小限制：一行最多 250 个字符，一个文件最多 32 KB。放不下的行不会丢：它会留在 `memory/` 里，工具会被告知这一行还不是规则，以及接下来该怎么做。行太长，就只交那条短规则，经过另外放；文件满了，回答里会附上最接近的几行，把其中一行改得更准，而不是再加一行。被换掉的行保存在 `library/archive/replaced/`。想改限制，就在 vault 顶层放一个 `.aivault.json`：
+
+```json
+{ "line": 250, "file": 8000, "files": { "mistakes": 35000 } }
+```
+
+`line` 按字符算，其余按字节算。你自己在编辑器里的改动不受这些限制，但文件超出时 `aivault doctor` 会告诉你。
+
 它就是普通的 markdown，用 obsidian 或任何编辑器都行。想在多台机器上用，就把文件夹放进 icloud、dropbox、syncthing 或一个 git 仓库。
 
 ## 命令
@@ -103,7 +111,7 @@ vault 顶层的每个 `.md` 都属于每个工具都会加载的规则：先 AGE
 | `aivault autosync on\|off\|status` | 从登录起就在后台保持所有东西同步 |
 | `aivault watch` | 同样的事，放在前台跑：规则文件一改就刷新工具（加 `--sync 1h` 还会每小时完整同步一次） |
 | `aivault search <query>` | 搜索记忆、skill 和 `index/` 列表 |
-| `aivault add [--file remember] <text>` | 从终端存一条记忆，同时也写进一个 vault 文件 |
+| `aivault add [--file remember] <text>` | 从终端存一条记忆，同时也写进一个 vault 文件。`--story` 把经过留在文件外面，`--replace` 换掉一行而不是新加一行 |
 | `aivault open [file]` | 打开 vault，或者其中一个文件（`remember`、`memory`、`skills` 等） |
 | `aivault profile list` | 列出所有 profile 和子 profile，以及每个输出多少字节 |
 | `aivault profile show <name>` | 打印给别的 agent 用的 profile：`consulting`，或者 `consulting/claude` |
@@ -297,7 +305,7 @@ aivault 负责把 vault 接进去，但没法让模型一定去用它。依赖�
 ## agent 能拿到两个工具
 
 - `vault_search`：按关键词查找记忆、skill 和 `index/` 里的行
-- `vault_remember`：保存一条记忆，并标上是哪个工具存的。带上 `file`（比如 `remember` 或 `mistakes`）时，还会把这一行加进对应的 vault 文件，顶层的或 `index/` 里的都行。这个文件必须已经存在，这样打错字也不会凭空建出一个所有工具都会加载的新文件。没法传 `file` 的工具，可以改成在文本开头写文件名（`remember: ...`）。看起来像密码或密钥的文本，它会拒绝
+- `vault_remember`：保存一条记忆，并标上是哪个工具存的。带上 `file`（比如 `remember` 或 `mistakes`）时，还会把这一行加进对应的 vault 文件，顶层的或 `index/` 里的都行。这个文件必须已经存在，这样打错字也不会凭空建出一个所有工具都会加载的新文件。没法传 `file` 的工具，可以改成在文本开头写文件名（`remember: ...`）。`story` 放事情的经过，只留在记忆里。`replace` 用新文字换掉匹配的那一行；换 `remember.md` 里的行还要带上 `quote`，也就是用户自己更新的原话。aivault 没法核实这句话是真的，但会把它和旧行存在一起。回答里有 `not_added` 时，这一行只在记忆里。看起来像密码或密钥的文本，它会拒绝
 
 mcp 故意没有删除功能。记忆文件要删就自己删。
 
